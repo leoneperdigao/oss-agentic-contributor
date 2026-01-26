@@ -244,6 +244,88 @@ def get_authenticated_user() -> str:
         raise GitHubAuthError(f"Failed to get authenticated user: {e}")
 
 
+def get_issues_with_linked_prs(repo: str, issue_numbers: list[int]) -> set[int]:
+    """
+    Check which issues have linked pull requests.
+
+    Uses GitHub GraphQL API to check for cross-referenced PRs.
+
+    Args:
+        repo: Repository in "owner/repo" format.
+        issue_numbers: List of issue numbers to check.
+
+    Returns:
+        Set of issue numbers that have linked PRs.
+    """
+    if not issue_numbers:
+        return set()
+
+    owner, name = repo.split("/")
+    issues_with_prs: set[int] = set()
+
+    # Process in batches to avoid query size limits
+    batch_size = 20
+    for i in range(0, len(issue_numbers), batch_size):
+        batch = issue_numbers[i : i + batch_size]
+
+        # Build GraphQL query for batch
+        issue_queries = []
+        for idx, num in enumerate(batch):
+            issue_queries.append(
+                f"""
+                issue{idx}: issue(number: {num}) {{
+                    number
+                    timelineItems(itemTypes: [CROSS_REFERENCED_EVENT], first: 5) {{
+                        nodes {{
+                            ... on CrossReferencedEvent {{
+                                source {{
+                                    ... on PullRequest {{
+                                        number
+                                        state
+                                    }}
+                                }}
+                            }}
+                        }}
+                    }}
+                }}
+                """
+            )
+
+        query = f"""
+        query {{
+            repository(owner: "{owner}", name: "{name}") {{
+                {"".join(issue_queries)}
+            }}
+        }}
+        """
+
+        try:
+            result = run_gh(["api", "graphql", "-f", f"query={query}"])
+            data = json.loads(result.stdout)
+
+            repo_data = data.get("data", {}).get("repository", {})
+            for idx in range(len(batch)):
+                issue_data = repo_data.get(f"issue{idx}", {})
+                if not issue_data:
+                    continue
+
+                issue_num = issue_data.get("number")
+                timeline = issue_data.get("timelineItems", {}).get("nodes", [])
+
+                for event in timeline:
+                    source = event.get("source", {})
+                    if source and source.get("number"):
+                        # Has a linked PR
+                        issues_with_prs.add(issue_num)
+                        break
+
+        except (GitHubError, json.JSONDecodeError) as e:
+            log_debug(f"Failed to check linked PRs for batch: {e}")
+            # Continue with other batches
+
+    return issues_with_prs
+
+
 def list_issues(
     repo: str,
     labels: list[str] | None = None,

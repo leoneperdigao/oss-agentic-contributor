@@ -29,6 +29,7 @@ from .gh import (
     get_authenticated_user,
     get_fork,
     get_issue,
+    get_issues_with_linked_prs,
     get_repo_clone_url,
     list_issues,
 )
@@ -194,6 +195,11 @@ Examples:
         type=float,
         default=0,
         help="Minimum popularity score to display (default: 0, show all). Use with --sort popularity.",
+    )
+    list_parser.add_argument(
+        "--exclude-with-pr",
+        action="store_true",
+        help="Exclude issues that already have linked pull requests",
     )
 
     # pin command
@@ -689,6 +695,20 @@ def cmd_list_issues(args: argparse.Namespace, config: Config) -> int:
     if not issues:
         print_warning("No issues found matching criteria")
         return 0
+
+    # Filter out issues with linked PRs if requested
+    if args.exclude_with_pr:
+        print_info("Checking for linked pull requests...")
+        issue_numbers = [i.number for i in issues]
+        issues_with_prs = get_issues_with_linked_prs(repo.upstream, issue_numbers)
+        original_count = len(issues)
+        issues = [i for i in issues if i.number not in issues_with_prs]
+        filtered_count = original_count - len(issues)
+        if filtered_count > 0:
+            print_info(f"  Filtered out {filtered_count} issues with linked PRs")
+        if not issues:
+            print_warning("No issues without linked PRs found")
+            return 0
 
     # Apply sorting
     if args.sort == "popularity":
