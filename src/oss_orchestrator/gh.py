@@ -40,6 +40,9 @@ class Issue:
     updated_at: str
     body: str = ""
     comments: int = 0
+    reactions_total: int = 0
+    reactions_plus1: int = 0
+    reactions_heart: int = 0
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> Issue:
@@ -50,6 +53,34 @@ class Issue:
                 labels.append(label.get("name", ""))
             else:
                 labels.append(str(label))
+
+        # Parse reactions - can be dict with counts or totalCount
+        reactions = data.get("reactionGroups", []) or data.get("reactions", {})
+        reactions_total = 0
+        reactions_plus1 = 0
+        reactions_heart = 0
+
+        if isinstance(reactions, list):
+            # reactionGroups format: [{"content": "THUMBS_UP", "users": {"totalCount": N}}, ...]
+            for group in reactions:
+                count = group.get("users", {}).get("totalCount", 0)
+                reactions_total += count
+                if group.get("content") == "THUMBS_UP":
+                    reactions_plus1 = count
+                elif group.get("content") == "HEART":
+                    reactions_heart = count
+        elif isinstance(reactions, dict):
+            # Simple format: {"totalCount": N} or {"+1": N, "heart": N, ...}
+            reactions_total = reactions.get("totalCount", 0)
+            reactions_plus1 = reactions.get("+1", 0)
+            reactions_heart = reactions.get("heart", 0)
+
+        # Parse comments - can be list of comment objects or an integer count
+        comments_data = data.get("comments", 0)
+        if isinstance(comments_data, list):
+            comments_count = len(comments_data)
+        else:
+            comments_count = int(comments_data) if comments_data else 0
 
         return cls(
             number=data.get("number", 0),
@@ -63,8 +94,44 @@ class Issue:
             created_at=data.get("createdAt", data.get("created_at", "")),
             updated_at=data.get("updatedAt", data.get("updated_at", "")),
             body=data.get("body", ""),
-            comments=data.get("comments", 0),
+            comments=comments_count,
+            reactions_total=reactions_total,
+            reactions_plus1=reactions_plus1,
+            reactions_heart=reactions_heart,
         )
+
+    def popularity_score(self) -> float:
+        """Calculate a popularity score for the issue.
+
+        Higher scores indicate more community interest/attention needed.
+
+        Factors:
+        - Reactions (👍, ❤️) weighted 2x
+        - Comments weighted 1x
+        - Age bonus: older unresolved issues get slight boost
+        """
+        from datetime import datetime
+
+        score = 0.0
+
+        # Reactions are strong signals of interest
+        score += int(self.reactions_plus1 or 0) * 2.0
+        score += int(self.reactions_heart or 0) * 2.0
+        other_reactions = int(self.reactions_total or 0) - int(self.reactions_plus1 or 0) - int(self.reactions_heart or 0)
+        score += max(0, other_reactions) * 1.0
+
+        # Comments indicate discussion/interest
+        score += int(self.comments or 0) * 1.0
+
+        # Age bonus: older issues that are still open need attention
+        try:
+            created = datetime.fromisoformat(self.created_at.replace("Z", "+00:00"))
+            age_days = (datetime.now(created.tzinfo) - created).days
+            score += min(age_days / 30, 6)  # Up to 6 points for 6+ months old
+        except (ValueError, AttributeError):
+            pass
+
+        return round(score, 1)
 
 
 @dataclass
@@ -207,7 +274,7 @@ def list_issues(
         "--limit",
         str(limit),
         "--json",
-        "number,title,url,state,labels,author,createdAt,updatedAt,body,comments",
+        "number,title,url,state,labels,author,createdAt,updatedAt,body,comments,reactionGroups",
     ]
 
     if labels:

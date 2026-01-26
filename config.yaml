@@ -67,3 +67,26 @@ repos:
         - "-q"
     prompts:
       template: "templates/prompts/garak.md"
+
+  - key: "hf"
+    name: "transformers"
+    upstream: "huggingface/transformers"
+    default_labels:
+      - "Good First Issue"
+      - "Help wanted"
+    checkout_branch: "main"
+    commands:
+      lint:
+        - "python"
+        - "-m"
+        - "ruff"
+        - "check"
+        - "src"
+        - "tests"
+      test:
+        - "python"
+        - "-m"
+        - "pytest"
+        - "-q"
+    prompts:
+      template: "templates/prompts/transformers.md"

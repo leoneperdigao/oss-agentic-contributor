@@ -182,6 +182,19 @@ Examples:
         action="store_true",
         help="Write markdown report to file",
     )
+    list_parser.add_argument(
+        "--sort",
+        "-s",
+        choices=["updated", "created", "popularity", "comments"],
+        default="updated",
+        help="Sort issues by field (default: updated). 'popularity' uses a weighted score of reactions, comments, and age.",
+    )
+    list_parser.add_argument(
+        "--min-score",
+        type=float,
+        default=0,
+        help="Minimum popularity score to display (default: 0, show all). Use with --sort popularity.",
+    )
 
     # pin command
     pin_parser = subparsers.add_parser(
@@ -677,21 +690,52 @@ def cmd_list_issues(args: argparse.Namespace, config: Config) -> int:
         print_warning("No issues found matching criteria")
         return 0
 
-    # Display as table
-    headers = ["#", "Title", "Labels", "Updated"]
-    rows = []
-    for issue in issues:
-        labels_display = ", ".join(issue.labels[:2])
-        if len(issue.labels) > 2:
-            labels_display += f" (+{len(issue.labels) - 2})"
-        rows.append(
-            [
-                str(issue.number),
-                truncate(issue.title, 50),
-                labels_display,
-                issue.updated_at[:10],
-            ]
-        )
+    # Apply sorting
+    if args.sort == "popularity":
+        issues.sort(key=lambda i: i.popularity_score(), reverse=True)
+    elif args.sort == "comments":
+        issues.sort(key=lambda i: i.comments, reverse=True)
+    elif args.sort == "created":
+        issues.sort(key=lambda i: i.created_at, reverse=True)
+    # Default "updated" is already sorted by GitHub API
+
+    # Filter by minimum score if specified
+    if args.min_score > 0:
+        issues = [i for i in issues if i.popularity_score() >= args.min_score]
+        if not issues:
+            print_warning(f"No issues found with popularity score >= {args.min_score}")
+            return 0
+
+    # Display as table - include score column if sorting by popularity
+    if args.sort == "popularity":
+        headers = ["#", "Title", "Score", "👍", "💬", "Updated"]
+        rows = []
+        for issue in issues:
+            rows.append(
+                [
+                    str(issue.number),
+                    truncate(issue.title, 42),
+                    f"{issue.popularity_score():.1f}",
+                    str(issue.reactions_plus1),
+                    str(issue.comments),
+                    issue.updated_at[:10],
+                ]
+            )
+    else:
+        headers = ["#", "Title", "Labels", "Updated"]
+        rows = []
+        for issue in issues:
+            labels_display = ", ".join(issue.labels[:2])
+            if len(issue.labels) > 2:
+                labels_display += f" (+{len(issue.labels) - 2})"
+            rows.append(
+                [
+                    str(issue.number),
+                    truncate(issue.title, 50),
+                    labels_display,
+                    issue.updated_at[:10],
+                ]
+            )
 
     print()
     print(format_table(headers, rows, max_width=50))
