@@ -1,4 +1,4 @@
-# OSS Contribution Orchestrator
+# OSS Agentic Contributor
 
 A configurable meta-repo orchestrator for managing open-source contributions across multiple upstream repositories. Designed for safety-first workflows with Claude Code integration.
 
