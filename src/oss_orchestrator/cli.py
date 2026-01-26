@@ -1131,7 +1131,7 @@ def cmd_pr(args: argparse.Namespace, config: Config) -> int:
         )
 
     # Generate PR title and body
-    pr_title = render_pr_title(issue)
+    pr_title = render_pr_title(issue, config=config)
     pr_body = render_pr_body(
         config,
         repo,

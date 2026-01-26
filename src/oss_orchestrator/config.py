@@ -31,6 +31,101 @@ class BranchConfig:
 
 
 @dataclass
+class CommitConfig:
+    """Conventional commit configuration."""
+
+    # Whether to use conventional commits format
+    use_conventional: bool = True
+    # Default commit type when not specified
+    default_type: str = "fix"
+    # Available commit types
+    types: list[str] = field(
+        default_factory=lambda: ["fix", "feat", "docs", "style", "refactor", "perf", "test", "chore", "ci", "build"]
+    )
+    # Whether to include scope in commit messages
+    include_scope: bool = True
+    # Whether to include issue reference in commit footer
+    include_issue_ref: bool = True
+
+    def format_commit_message(
+        self,
+        message: str,
+        commit_type: str | None = None,
+        scope: str | None = None,
+        issue_number: int | str | None = None,
+        breaking: bool = False,
+    ) -> str:
+        """
+        Format a commit message using conventional commits.
+
+        Args:
+            message: The commit message description.
+            commit_type: Type of commit (fix, feat, etc.). Defaults to default_type.
+            scope: Optional scope for the commit.
+            issue_number: Optional issue number to reference.
+            breaking: Whether this is a breaking change.
+
+        Returns:
+            Formatted commit message.
+        """
+        if not self.use_conventional:
+            return message
+
+        ctype = commit_type or self.default_type
+        if ctype not in self.types:
+            ctype = self.default_type
+
+        # Build the commit header
+        header = ctype
+        if self.include_scope and scope:
+            header = f"{ctype}({scope})"
+        if breaking:
+            header = f"{header}!"
+        header = f"{header}: {message}"
+
+        # Add issue reference in footer if configured
+        if self.include_issue_ref and issue_number:
+            return f"{header}\n\nFixes #{issue_number}"
+
+        return header
+
+    def format_pr_title(
+        self,
+        message: str,
+        commit_type: str | None = None,
+        scope: str | None = None,
+        breaking: bool = False,
+    ) -> str:
+        """
+        Format a PR title using conventional commits style.
+
+        Args:
+            message: The PR title description.
+            commit_type: Type of commit (fix, feat, etc.). Defaults to default_type.
+            scope: Optional scope for the PR.
+            breaking: Whether this is a breaking change.
+
+        Returns:
+            Formatted PR title.
+        """
+        if not self.use_conventional:
+            return message
+
+        ctype = commit_type or self.default_type
+        if ctype not in self.types:
+            ctype = self.default_type
+
+        # Build the PR title header
+        header = ctype
+        if self.include_scope and scope:
+            header = f"{ctype}({scope})"
+        if breaking:
+            header = f"{header}!"
+
+        return f"{header}: {message}"
+
+
+@dataclass
 class PRConfig:
     """Pull request configuration."""
 
@@ -49,6 +144,7 @@ class GlobalConfig:
     queue_path: str = "queue.yaml"
     branch: BranchConfig = field(default_factory=BranchConfig)
     pr: PRConfig = field(default_factory=PRConfig)
+    commit: CommitConfig = field(default_factory=CommitConfig)
     prompts_out_dir: str = "prompts_out"
     pr_out_dir: str = "pr_out"
 
@@ -57,6 +153,7 @@ class GlobalConfig:
         """Create GlobalConfig from dictionary."""
         branch_data = data.get("branch", {})
         pr_data = data.get("pr", {})
+        commit_data = data.get("commit", {})
 
         return cls(
             workspace_dir=data.get("workspace_dir", "workspace"),
@@ -68,6 +165,13 @@ class GlobalConfig:
                 mode=pr_data.get("mode", "artifacts_only"),
                 allow_pr_to_upstream=pr_data.get("allow_pr_to_upstream", False),
                 template=pr_data.get("template", "templates/pr/default.md"),
+            ),
+            commit=CommitConfig(
+                use_conventional=commit_data.get("use_conventional", True),
+                default_type=commit_data.get("default_type", "fix"),
+                types=commit_data.get("types", ["fix", "feat", "docs", "style", "refactor", "perf", "test", "chore", "ci", "build"]),
+                include_scope=commit_data.get("include_scope", True),
+                include_issue_ref=commit_data.get("include_issue_ref", True),
             ),
             prompts_out_dir=data.get("prompts_out_dir", "prompts_out"),
             pr_out_dir=data.get("pr_out_dir", "pr_out"),
@@ -301,6 +405,15 @@ global:
     mode: "artifacts_only"
     # SAFE DEFAULT: Never allow PRs to upstream repos
     allow_pr_to_upstream: false
+  commit:
+    # Use conventional commits format (https://www.conventionalcommits.org/)
+    use_conventional: true
+    # Default commit type when not specified or inferred
+    default_type: "fix"
+    # Include scope in commit messages (e.g., fix(parser): ...)
+    include_scope: true
+    # Include issue reference in commit footer
+    include_issue_ref: true
 
 repos:
   - key: "lc"

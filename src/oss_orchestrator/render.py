@@ -208,23 +208,96 @@ def render_pr_body(
     return render_template(template, context)
 
 
-def render_pr_title(issue: Issue, prefix: str = "") -> str:
+def render_pr_title(
+    issue: Issue,
+    config: Config | None = None,
+    commit_type: str | None = None,
+    scope: str | None = None,
+    breaking: bool = False,
+) -> str:
     """
-    Generate a PR title from an issue.
+    Generate a PR title from an issue using conventional commits format.
 
     Args:
         issue: GitHub issue.
-        prefix: Optional prefix for the title.
+        config: Application configuration (for commit settings).
+        commit_type: Type of commit (fix, feat, etc.). If None, inferred from labels.
+        scope: Optional scope for the PR.
+        breaking: Whether this is a breaking change.
 
     Returns:
         PR title string.
     """
     title = issue.title
-    if prefix:
-        title = f"{prefix}: {title}"
 
-    # Truncate if too long
-    return truncate(title, 72)
+    # If no config, return simple title
+    if config is None:
+        return truncate(title, 72)
+
+    commit_config = config.global_config.commit
+
+    # If conventional commits disabled, return simple title
+    if not commit_config.use_conventional:
+        return truncate(title, 72)
+
+    # Infer commit type from issue labels if not provided
+    if commit_type is None:
+        commit_type = infer_commit_type_from_labels(issue.labels, commit_config.default_type)
+
+    # Format using conventional commits
+    formatted = commit_config.format_pr_title(
+        message=title,
+        commit_type=commit_type,
+        scope=scope,
+        breaking=breaking,
+    )
+
+    return truncate(formatted, 72)
+
+
+def infer_commit_type_from_labels(labels: list[str], default: str = "fix") -> str:
+    """
+    Infer commit type from issue labels.
+
+    Args:
+        labels: List of issue labels.
+        default: Default type if no match found.
+
+    Returns:
+        Inferred commit type.
+    """
+    labels_lower = [label.lower() for label in labels]
+
+    # Map common labels to commit types
+    label_mappings = {
+        "bug": "fix",
+        "fix": "fix",
+        "bugfix": "fix",
+        "feature": "feat",
+        "enhancement": "feat",
+        "feat": "feat",
+        "documentation": "docs",
+        "docs": "docs",
+        "style": "style",
+        "refactor": "refactor",
+        "refactoring": "refactor",
+        "performance": "perf",
+        "perf": "perf",
+        "test": "test",
+        "tests": "test",
+        "testing": "test",
+        "chore": "chore",
+        "maintenance": "chore",
+        "ci": "ci",
+        "build": "build",
+    }
+
+    for label in labels_lower:
+        for key, commit_type in label_mappings.items():
+            if key in label:
+                return commit_type
+
+    return default
 
 
 def render_issues_report(
