@@ -1,0 +1,69 @@
+# OSS Contribution Orchestrator Configuration
+# See README.md for full documentation
+
+global:
+  workspace_dir: "workspace"
+  default_labels:
+    - "good first issue"
+    - "help wanted"
+  report_path: "reports/issues.md"
+  queue_path: "queue.yaml"
+  prompts_out_dir: "prompts_out"
+  pr_out_dir: "pr_out"
+  branch:
+    pattern: "{repo_key}/{issue}-{slug}"
+  pr:
+    # SAFE DEFAULT: Only generate PR artifacts, never create PRs automatically
+    mode: "artifacts_only"
+    # SAFE DEFAULT: Never allow PRs to upstream repos
+    allow_pr_to_upstream: false
+
+repos:
+  - key: "lc"
+    name: "langchain-community"
+    upstream: "langchain-ai/langchain-community"
+    default_labels:
+      - "good first issue"
+      - "help wanted"
+    checkout_branch: "main"
+    commands:
+      format:
+        - "python"
+        - "-m"
+        - "ruff"
+        - "format"
+        - "."
+      lint:
+        - "python"
+        - "-m"
+        - "ruff"
+        - "check"
+        - "."
+      test:
+        - "python"
+        - "-m"
+        - "pytest"
+        - "-q"
+    prompts:
+      template: "templates/prompts/langchain_community.md"
+
+  - key: "garak"
+    name: "garak"
+    upstream: "NVIDIA/garak"
+    default_labels:
+      - "good first issue"
+    checkout_branch: "main"
+    commands:
+      lint:
+        - "python"
+        - "-m"
+        - "ruff"
+        - "check"
+        - "."
+      test:
+        - "python"
+        - "-m"
+        - "pytest"
+        - "-q"
+    prompts:
+      template: "templates/prompts/garak.md"
