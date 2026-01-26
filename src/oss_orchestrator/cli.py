@@ -304,7 +304,15 @@ Examples:
     )
     pr_parser.add_argument(
         "--summary",
-        help="PR summary text",
+        help="PR summary text (brief description of changes)",
+    )
+    pr_parser.add_argument(
+        "--solution",
+        help="Solution description (how the problem was solved)",
+    )
+    pr_parser.add_argument(
+        "--tests",
+        help="Tests description (what tests were added/modified)",
     )
     pr_parser.add_argument(
         "--draft",
@@ -1138,6 +1146,8 @@ def cmd_pr(args: argparse.Namespace, config: Config) -> int:
         issue,
         item,
         summary=args.summary or "",
+        solution=args.solution or "",
+        tests=args.tests or "",
     )
 
     # Save PR body to file
