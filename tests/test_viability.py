@@ -71,6 +71,11 @@ class TestAssess:
             "Yes, I'm still planning to open the PR.",
             "Hi, I would like to take this on.",
             "I have started a branch for this.",
+            "Working on it!",
+            "I'm on it",
+            "I'll fix the bug",
+            "I'll open PR",
+            "I can take this",
         ]
         for text in claims:
             got = assess(node(labels=["help wanted"], comments=[("al", "NONE", text)]), ME)
@@ -107,6 +112,8 @@ class TestAssess:
         assert assess(node(labels=["triaged"]), ME, ready_labels=["triaged"]) is None
         got = assess(node(labels=["triage/accepted"]), ME, ready_labels=["triage/accepted"])
         assert got is None
+        assert assess(node(labels=["needs-design"]), ME, ready_labels=["needs-design"]) is None
+        assert assess(node(labels=["help wanted", "triage/accepted"]), ME) is None
 
     def test_labels_that_invite_contributors_do_not_block(self):
         for label in [

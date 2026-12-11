@@ -25,8 +25,9 @@ WELCOMING_LABEL = re.compile(
 )
 CLAIM = re.compile(
     r"(i('m| am)|i'?ve been|we('re| are)) (now |currently |already )?working on (this|it)"
-    r"|i('ll| will) (take (this|it)|pick (this|it) up|work on (this|it)|fix (this|it)"
-    r"|(open|submit|send|raise) (a|the) pr|implement (this|it))"
+    r"|(?<!anyone )(?<!someone )(?<!anybody )working on (this|it)\b(?!\s*\?)|i('m| am) on (it|this)"
+    r"|i('ll| will) (take (this|it)|pick (this|it) up|work on (this|it)|fix (this|it|the (bug|issue))"
+    r"|(open|submit|send|raise) (a |the )?pr|implement (this|it))|can (take|pick up|work on) (this|it)"
     r"|(happy|planning|going) to (open|submit|send|pick|take|work|fix|implement)"
     r"|(would|'d) (like|love) to (take|work|pick|fix|tackle|implement|add|submit|open)"
     r"|take (this|it) on|(?<!n't )assign (this |it )?to me|can i (work|take|pick)"
