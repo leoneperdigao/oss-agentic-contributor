@@ -122,6 +122,13 @@ Options:
 - `--limit`: Maximum issues to fetch (default: 20)
 - `--state`: Issue state: open, closed, all (default: open)
 - `--report`: Write markdown report to file
+- `--skip-viability`: Show every matching issue, including ones not open to you
+
+By default `list-issues` drops issues you can't take: assigned to someone else, claimed in the
+body or a comment, with an open linked PR, carrying a blocking label (`needs-*`, triage,
+for-maintainers, deferred, stale, "not ready"), described by a maintainer as internal work, or with
+no maintainer signal (no welcoming label, no maintainer comment). If the repo sets `ready_labels`,
+one of those labels is required instead. It prints how many it dropped and why; `--verbose` shows each issue's reason. An issue whose details can't be fetched is dropped, not shown.
 
 ### `pin`
 
@@ -229,6 +236,9 @@ repos:
     upstream: "org/my-repository"  # GitHub org/repo
     default_labels:
       - "good first issue"
+    # Optional: labels the upstream requires before it takes an outside PR,
+    # e.g. ["accepted"] for UKGovernmentBEIS/inspect_ai, ["help wanted"] for modelcontextprotocol/python-sdk
+    ready_labels: []
     checkout_branch: "main"
     commands:
       lint: ["npm", "run", "lint"]

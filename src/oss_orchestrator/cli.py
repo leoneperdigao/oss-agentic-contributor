@@ -29,6 +29,7 @@ from .gh import (
     get_authenticated_user,
     get_fork,
     get_issue,
+    get_issue_viability_data,
     get_issues_with_linked_prs,
     get_repo_clone_url,
     list_issues,
@@ -74,6 +75,7 @@ from .utils import (
     slugify,
     truncate,
 )
+from .viability import assess
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -200,6 +202,12 @@ Examples:
         "--exclude-with-pr",
         action="store_true",
         help="Exclude issues that already have linked pull requests",
+    )
+    list_parser.add_argument(
+        "--skip-viability",
+        action="store_true",
+        help="Skip the viability check (assigned, claimed, open PR, blocking labels, "
+        "maintainer-only work, no maintainer signal)",
     )
 
     # pin command
@@ -716,6 +724,29 @@ def cmd_list_issues(args: argparse.Namespace, config: Config) -> int:
             print_info(f"  Filtered out {filtered_count} issues with linked PRs")
         if not issues:
             print_warning("No issues without linked PRs found")
+            return 0
+
+    if not args.skip_viability:
+        print_info("Checking viability (assignees, claims, open PRs, labels, maintainer signal)...")
+        me = get_authenticated_user()
+        data = get_issue_viability_data(repo.upstream, [i.number for i in issues])
+        dropped: dict[str, int] = {}
+        viable = []
+        for issue in issues:
+            # Fail closed: an issue we couldn't fetch is not shown as open to take
+            reason = assess(data[issue.number], me, repo.ready_labels) if issue.number in data else "unchecked"
+            if reason is None:
+                viable.append(issue)
+            else:
+                log_debug("#%s not viable: %s", issue.number, reason)
+                kind = " ".join(reason.split()[:2])  # "claimed by", "open PR", "label needs-triage"
+                dropped[kind] = dropped.get(kind, 0) + 1
+        issues = viable
+        if dropped:
+            summary = ", ".join(f"{k} {v}" for k, v in sorted(dropped.items(), key=lambda kv: -kv[1]))
+            print_info(f"  Dropped {sum(dropped.values())} not open to you: {summary}")
+        if not issues:
+            print_warning("No viable issues found")
             return 0
 
     # Apply sorting
