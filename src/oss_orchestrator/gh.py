@@ -326,6 +326,50 @@ def get_issues_with_linked_prs(repo: str, issue_numbers: list[int]) -> set[int]:
     return issues_with_prs
 
 
+VIABILITY_FIELDS = """
+    number
+    author { login }
+    authorAssociation
+    body
+    assignees(first: 10) { nodes { login } }
+    labels(first: 30) { nodes { name } }
+    comments(last: 50) { nodes { author { login } authorAssociation body createdAt } }
+    timelineItems(itemTypes: [CROSS_REFERENCED_EVENT], last: 50) {
+        nodes { ... on CrossReferencedEvent { source { ... on PullRequest { number state } } } }
+    }
+"""
+
+
+def get_issue_viability_data(repo: str, issue_numbers: list[int]) -> dict[int, dict[str, Any]]:
+    """
+    Fetch what `viability.assess` needs for each issue: assignees, labels, comments, linked PRs.
+
+    Args:
+        repo: Repository in "owner/repo" format.
+        issue_numbers: Issue numbers to fetch.
+
+    Returns:
+        Issue nodes keyed by number. A batch that fails is left out, so callers can fail closed.
+    """
+    owner, name = repo.split("/")
+    found: dict[int, dict[str, Any]] = {}
+    batch_size = 10  # 50 comments and 50 events per issue; keeps each query well under GitHub's limits
+    for i in range(0, len(issue_numbers), batch_size):
+        batch = issue_numbers[i : i + batch_size]
+        parts = "".join(f"i{num}: issue(number: {num}) {{ {VIABILITY_FIELDS} }}\n" for num in batch)
+        query = f'query {{ repository(owner: "{owner}", name: "{name}") {{ {parts} }} }}'
+        try:
+            result = run_gh(["api", "graphql", "-f", f"query={query}"])
+            repo_data = (json.loads(result.stdout).get("data") or {}).get("repository") or {}
+        except (GitHubError, json.JSONDecodeError) as e:
+            log_debug(f"Failed to fetch viability data for batch: {e}")
+            continue
+        for num in batch:
+            if repo_data.get(f"i{num}"):
+                found[num] = repo_data[f"i{num}"]
+    return found
+
+
 def list_issues(
     repo: str,
     labels: list[str] | None = None,

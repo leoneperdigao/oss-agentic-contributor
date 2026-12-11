@@ -222,6 +222,8 @@ class RepoConfig:
     commands: RepoCommands = field(default_factory=RepoCommands)
     prompts: RepoPromptsConfig = field(default_factory=RepoPromptsConfig)
     fork: str | None = None  # If None, will be resolved via gh
+    # Labels the upstream requires before it takes outside PRs (e.g. inspect_ai's "accepted")
+    ready_labels: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> RepoConfig:
@@ -235,6 +237,9 @@ class RepoConfig:
 
         commands_data = data.get("commands", {})
         prompts_data = data.get("prompts", {})
+        ready_labels = data.get("ready_labels", [])
+        if not isinstance(ready_labels, list):
+            raise ConfigError(f"Repository '{data['key']}': ready_labels must be a list of labels")
 
         return cls(
             key=data["key"],
@@ -245,6 +250,7 @@ class RepoConfig:
             commands=RepoCommands.from_dict(commands_data),
             prompts=RepoPromptsConfig.from_dict(prompts_data),
             fork=data.get("fork"),
+            ready_labels=ready_labels,
         )
 
     @property

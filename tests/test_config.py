@@ -270,3 +270,10 @@ class TestCreateDefaultConfig:
             create_default_config(config_path)
 
             assert config_path.exists()
+
+
+def test_ready_labels_must_be_a_list():
+    """A bare string would be split into single characters and drop every issue."""
+    data = {"key": "k", "name": "n", "upstream": "o/r", "ready_labels": "accepted"}
+    with pytest.raises(ConfigError, match="ready_labels must be a list"):
+        RepoConfig.from_dict(data)
