@@ -101,3 +101,42 @@ class TestAssess:
         commented = node(labels=["bug"], comments=[("m", "MEMBER", "Thanks for the report.")])
         assert assess(commented, ME, ready_labels=["accepted"]) == "missing label accepted"
         assert assess(node(labels=["Accepted"]), ME, ready_labels=["accepted"]) is None
+
+    def test_ready_labels_are_not_treated_as_blocking(self):
+        """`triaged` / `triage/accepted` mean triage is done; configured ready labels never block."""
+        assert assess(node(labels=["triaged"]), ME, ready_labels=["triaged"]) is None
+        got = assess(node(labels=["triage/accepted"]), ME, ready_labels=["triage/accepted"])
+        assert got is None
+
+    def test_labels_that_invite_contributors_do_not_block(self):
+        for label in [
+            "needs contributor",
+            "status: needs PR",
+            "area: internals",
+            "maintainer approved",
+        ]:
+            assert assess(node(labels=["help wanted", label]), ME) is None, label
+
+    def test_ready_labels_match_case_insensitively_both_ways(self):
+        assert assess(node(labels=["help wanted"]), ME, ready_labels=["Help Wanted"]) is None
+
+    def test_my_own_issue_body_claim_does_not_block(self):
+        assert assess(node(labels=["help wanted"], author=ME, body="I'll fix this."), ME) is None
+
+    def test_maintainer_authored_issue_counts_as_signal(self):
+        assert assess(node(labels=["bug"], author_assoc="MEMBER"), ME) is None
+
+    def test_non_maintainer_saying_already_working_is_not_internal(self):
+        text = "Someone is already working on X"
+        got = assess(node(labels=["bug"], comments=[("x", "NONE", text)]), ME)
+        assert got == "no maintainer signal"
+
+    def test_questions_and_unrelated_first_person_lines_are_not_claims(self):
+        for text in [
+            "Is anyone working on this?",
+            "I can't reproduce; I'll take a look at logs",
+            "Thanks, I will fix my config",
+            "Don't assign this to me please",
+        ]:
+            got = assess(node(labels=["help wanted"], comments=[("al", "NONE", text)]), ME)
+            assert got is None, text

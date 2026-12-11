@@ -728,13 +728,23 @@ def cmd_list_issues(args: argparse.Namespace, config: Config) -> int:
 
     if not args.skip_viability:
         print_info("Checking viability (assignees, claims, open PRs, labels, maintainer signal)...")
-        me = get_authenticated_user()
+        try:
+            me = get_authenticated_user()
+        except GitHubError as e:
+            print_error(
+                f"Viability check needs your GitHub login ({e}); use --skip-viability to list without it"
+            )
+            return 1
         data = get_issue_viability_data(repo.upstream, [i.number for i in issues])
         dropped: dict[str, int] = {}
         viable = []
         for issue in issues:
             # Fail closed: an issue we couldn't fetch is not shown as open to take
-            reason = assess(data[issue.number], me, repo.ready_labels) if issue.number in data else "unchecked"
+            reason = (
+                assess(data[issue.number], me, repo.ready_labels)
+                if issue.number in data
+                else "unchecked"
+            )
             if reason is None:
                 viable.append(issue)
             else:
@@ -743,7 +753,9 @@ def cmd_list_issues(args: argparse.Namespace, config: Config) -> int:
                 dropped[kind] = dropped.get(kind, 0) + 1
         issues = viable
         if dropped:
-            summary = ", ".join(f"{k} {v}" for k, v in sorted(dropped.items(), key=lambda kv: -kv[1]))
+            summary = ", ".join(
+                f"{k} {v}" for k, v in sorted(dropped.items(), key=lambda kv: -kv[1])
+            )
             print_info(f"  Dropped {sum(dropped.values())} not open to you: {summary}")
         if not issues:
             print_warning("No viable issues found")

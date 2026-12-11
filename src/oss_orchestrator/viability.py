@@ -14,8 +14,9 @@ from typing import Any
 MAINTAINERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 
 BLOCKING_LABEL = re.compile(
-    r"needs|triage|for.?maintainers|internal|deferred|blocked|wont.?fix|won't|duplicate|stale"
-    r"|question|discussion|on.?hold|not.?ready|maintainer",
+    # "needs contributor/PR/help/fix" invite outside work; "triaged" and "triage/accepted" mean done
+    r"needs(?!.?(contributor|pr\b|help|fix))|\btriage\b(?!/)|untriaged|for.?maintainers|\binternal\b"
+    r"|deferred|blocked|wont.?fix|won't|duplicate|stale|question|discussion|on.?hold|not.?ready",
     re.IGNORECASE,
 )
 WELCOMING_LABEL = re.compile(
@@ -23,11 +24,13 @@ WELCOMING_LABEL = re.compile(
     re.IGNORECASE,
 )
 CLAIM = re.compile(
-    r"working on (this|it)|i('ll| will) (take|pick|work|fix|open|submit|send|raise|implement)"
+    r"(i('m| am)|i'?ve been|we('re| are)) (now |currently |already )?working on (this|it)"
+    r"|i('ll| will) (take (this|it)|pick (this|it) up|work on (this|it)|fix (this|it)"
+    r"|(open|submit|send|raise) (a|the) pr|implement (this|it))"
     r"|(happy|planning|going) to (open|submit|send|pick|take|work|fix|implement)"
     r"|(would|'d) (like|love) to (take|work|pick|fix|tackle|implement|add|submit|open)"
-    r"|take (this|it) on|assign (this |it )?to me|can i (work|take|pick)"
-    r"|started (a branch|on|working)|have a (fix|patch|pr|branch)|fix (is )?ready"
+    r"|take (this|it) on|(?<!n't )assign (this |it )?to me|can i (work|take|pick)"
+    r"|started (a branch|on (this|it)|working on)|have a (fix|patch|pr|branch)|fix (is )?ready"
     r"|pr (is )?(incoming|coming|up)|opened a pr",
     re.IGNORECASE,
 )
@@ -65,8 +68,9 @@ def assess(issue: dict[str, Any], me: str, ready_labels: list[str] | None = None
             return f"assigned to {assignee.get('login')}"
 
     labels = [label.get("name", "") for label in _nodes(issue, "labels")]
+    ready = {label.lower() for label in ready_labels or []}
     for label in labels:
-        if BLOCKING_LABEL.search(label):
+        if label.lower() not in ready and BLOCKING_LABEL.search(label):
             return f"label {label}"
 
     for event in _nodes(issue, "timelineItems"):
@@ -86,9 +90,8 @@ def assess(issue: dict[str, Any], me: str, ready_labels: list[str] | None = None
         if who != me and CLAIM.search(text):
             return f"claimed by {who} on {(comment.get('createdAt') or '')[:10]}"
 
-    lowered = {label.lower() for label in labels}
     if ready_labels:
-        if lowered & {label.lower() for label in ready_labels}:
+        if ready & {label.lower() for label in labels}:
             return None
         return f"missing label {' or '.join(ready_labels)}"
 

@@ -360,7 +360,7 @@ def get_issue_viability_data(repo: str, issue_numbers: list[int]) -> dict[int, d
         query = f'query {{ repository(owner: "{owner}", name: "{name}") {{ {parts} }} }}'
         try:
             result = run_gh(["api", "graphql", "-f", f"query={query}"])
-            repo_data = json.loads(result.stdout).get("data", {}).get("repository") or {}
+            repo_data = (json.loads(result.stdout).get("data") or {}).get("repository") or {}
         except (GitHubError, json.JSONDecodeError) as e:
             log_debug(f"Failed to fetch viability data for batch: {e}")
             continue

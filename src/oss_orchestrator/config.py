@@ -237,6 +237,9 @@ class RepoConfig:
 
         commands_data = data.get("commands", {})
         prompts_data = data.get("prompts", {})
+        ready_labels = data.get("ready_labels", [])
+        if not isinstance(ready_labels, list):
+            raise ConfigError(f"Repository '{data['key']}': ready_labels must be a list of labels")
 
         return cls(
             key=data["key"],
@@ -247,7 +250,7 @@ class RepoConfig:
             commands=RepoCommands.from_dict(commands_data),
             prompts=RepoPromptsConfig.from_dict(prompts_data),
             fork=data.get("fork"),
-            ready_labels=data.get("ready_labels", []),
+            ready_labels=ready_labels,
         )
 
     @property
